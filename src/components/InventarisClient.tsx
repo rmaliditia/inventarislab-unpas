@@ -197,7 +197,6 @@ export default function InventarisClient({
             </div>
           </div>
 
-
           {/* Right Status & User Badge */}
           <div className="flex items-center gap-3">
             <div
