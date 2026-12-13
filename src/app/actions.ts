@@ -11,17 +11,15 @@ export type FilterParams = {
   sort?: string;
 };
 
-// 1. READ & SEARCH: Mengambil daftar barang + fitur pencarian 'contains' & filter
+// 1. READ & SEARCH
 export async function getBarangLab(params?: FilterParams) {
   const search = params?.search?.trim() || "";
   const status = params?.status || "all";
   const kategori = params?.kategori || "all";
   const sort = params?.sort || "terbaru";
 
-  // Menyusun kondisi WHERE secara dinamis
   const whereClause: Prisma.BarangLabWhereInput = {};
 
-  // Syarat Rubrik: Pencarian kata kunci menggunakan 'contains' pada Prisma findMany
   if (search) {
     whereClause.OR = [
       { namaBarang: { contains: search, mode: "insensitive" } },
@@ -30,19 +28,14 @@ export async function getBarangLab(params?: FilterParams) {
     ];
   }
 
-  // Filter status ketersediaan (Tersedia / Dipinjam)
-  if (status === "tersedia") {
-    whereClause.tersedia = true;
-  } else if (status === "dipinjam") {
-    whereClause.tersedia = false;
+  if (status && status !== "all") {
+    whereClause.status = status;
   }
 
-  // Filter kategori perangkat lab
   if (kategori && kategori !== "all") {
     whereClause.kategori = kategori;
   }
 
-  // Pengaturan urutan data
   let orderByClause: Prisma.BarangLabOrderByWithRelationInput = {
     createdAt: "desc",
   };
@@ -52,16 +45,17 @@ export async function getBarangLab(params?: FilterParams) {
     orderByClause = { jumlah: "asc" };
   }
 
-  // Jalankan kueri utama & hitung ringkasan status untuk badge sidebar secara paralel
-  const [items, totalAll, totalTersedia, totalDipinjam] = await Promise.all([
-    prisma.barangLab.findMany({
-      where: whereClause,
-      orderBy: orderByClause,
-    }),
-    prisma.barangLab.count(),
-    prisma.barangLab.count({ where: { tersedia: true } }),
-    prisma.barangLab.count({ where: { tersedia: false } }),
-  ]);
+  const [items, totalAll, totalTersedia, totalDipinjam, totalTidakTersedia] =
+    await Promise.all([
+      prisma.barangLab.findMany({
+        where: whereClause,
+        orderBy: orderByClause,
+      }),
+      prisma.barangLab.count(),
+      prisma.barangLab.count({ where: { status: "Tersedia" } }),
+      prisma.barangLab.count({ where: { status: "Dipinjam" } }),
+      prisma.barangLab.count({ where: { status: "Tidak Tersedia" } }),
+    ]);
 
   return {
     items,
@@ -69,11 +63,12 @@ export async function getBarangLab(params?: FilterParams) {
       totalAll,
       totalTersedia,
       totalDipinjam,
+      totalTidakTersedia,
     },
   };
 }
 
-// 2. CREATE: Menambahkan data barang lab baru ke PostgreSQL
+// 2. CREATE
 export async function createBarang(formData: FormData) {
   const kodeBarang = String(formData.get("kodeBarang") || "")
     .trim()
@@ -82,9 +77,9 @@ export async function createBarang(formData: FormData) {
   const kategori = String(formData.get("kategori") || "").trim();
   const lokasi = String(formData.get("lokasi") || "").trim();
   const jumlah = Number(formData.get("jumlah"));
-  const tersedia = formData.get("tersedia") === "true";
+  const status = String(formData.get("status") || "Tersedia").trim();
+  const suratIzin = formData.get("suratIzin") === "true";
 
-  // Validasi input kosong (syarat rubrik dimensi 2)
   if (!kodeBarang || !namaBarang || !kategori || !lokasi) {
     return { error: "Kode, nama barang, kategori, dan lokasi wajib diisi." };
   }
@@ -100,15 +95,15 @@ export async function createBarang(formData: FormData) {
         namaBarang,
         kategori,
         lokasi,
+        status,
         jumlah,
-        tersedia,
+        suratIzin,
       },
     });
 
     revalidatePath("/");
     return { success: true };
   } catch (error) {
-    // Menangkap error jika kodeBarang sudah terdaftar (@unique)
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
@@ -121,7 +116,7 @@ export async function createBarang(formData: FormData) {
   }
 }
 
-// 3. UPDATE: Memperbarui data barang lab berdasarkan ID
+// 3. UPDATE
 export async function updateBarang(formData: FormData) {
   const id = Number(formData.get("id"));
   const kodeBarang = String(formData.get("kodeBarang") || "")
@@ -131,7 +126,8 @@ export async function updateBarang(formData: FormData) {
   const kategori = String(formData.get("kategori") || "").trim();
   const lokasi = String(formData.get("lokasi") || "").trim();
   const jumlah = Number(formData.get("jumlah"));
-  const tersedia = formData.get("tersedia") === "true";
+  const status = String(formData.get("status") || "Tersedia").trim();
+  const suratIzin = formData.get("suratIzin") === "true";
 
   if (!id || !kodeBarang || !namaBarang || !kategori || !lokasi) {
     return { error: "Data tidak lengkap untuk diperbarui." };
@@ -149,8 +145,9 @@ export async function updateBarang(formData: FormData) {
         namaBarang,
         kategori,
         lokasi,
+        status,
         jumlah,
-        tersedia,
+        suratIzin,
       },
     });
 
@@ -169,7 +166,7 @@ export async function updateBarang(formData: FormData) {
   }
 }
 
-// 4. DELETE: Menghapus data barang lab secara permanen
+// 4. DELETE
 export async function deleteBarang(id: number) {
   if (!id) {
     return { error: "ID barang tidak valid." };

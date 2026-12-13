@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BarangLab } from "@prisma/client";
 import {
+  Ban,
   Box,
   Cable,
   Camera,
@@ -11,6 +12,8 @@ import {
   Clock,
   Cpu,
   Database,
+  ExternalLink,
+  FileCheck,
   Layers,
   MapPin,
   Monitor,
@@ -32,6 +35,7 @@ type Props = {
     totalAll: number;
     totalTersedia: number;
     totalDipinjam: number;
+    totalTidakTersedia: number;
   };
   currentFilters: {
     search: string;
@@ -76,25 +80,20 @@ export default function InventarisClient({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  // State input pencarian lokal agar mengetik terasa responsif
   const [searchInput, setSearchInput] = useState(currentFilters.search);
 
-  // State Modal Tambah / Edit
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<BarangLab | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // State Modal Konfirmasi Hapus
   const [deletingItem, setDeletingItem] = useState<BarangLab | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Sinkronkan input pencarian jika filter di-reset dari luar
   useEffect(() => {
     setSearchInput(currentFilters.search);
   }, [currentFilters.search]);
 
-  // Fungsi memperbarui parameter query URL (?search=...&status=...&kategori=...&sort=...)
   function updateQueryParam(key: string, value: string) {
     const params = new URLSearchParams(searchParams.toString());
     if (!value || value === "all" || (key === "sort" && value === "terbaru")) {
@@ -109,7 +108,6 @@ export default function InventarisClient({
     });
   }
 
-  // Debounce pencarian kata kunci (350ms) menuju kueri 'contains' Prisma di server
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchInput !== currentFilters.search) {
@@ -199,6 +197,7 @@ export default function InventarisClient({
             </div>
           </div>
 
+
           {/* Right Status & User Badge */}
           <div className="flex items-center gap-3">
             <div
@@ -213,7 +212,7 @@ export default function InventarisClient({
 
       {/* MAIN WORKSPACE */}
       <div className="flex-1 max-w-360 w-full mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
-        {/* LEFT SIDEBAR FILTER (Referensi inventar) */}
+        {/* LEFT SIDEBAR FILTER */}
         <aside className="w-full lg:w-72 shrink-0 space-y-5">
           {/* Header Sidebar */}
           <div className="flex items-baseline justify-between">
@@ -229,12 +228,12 @@ export default function InventarisClient({
           </div>
 
           <div className="bg-[#161E22] border border-[#232F36] rounded-xl p-4 space-y-5">
-            {/* Status Filter Cards (2-Column Grid) */}
+            {/* Status Filter Cards (2x2 Grid) */}
             <div className="space-y-2.5">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-[#7C8E99]">
                 Status Ketersediaan
               </label>
-              <div className="grid grid-cols-3 lg:grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => updateQueryParam("status", "all")}
@@ -258,9 +257,9 @@ export default function InventarisClient({
 
                 <button
                   type="button"
-                  onClick={() => updateQueryParam("status", "tersedia")}
+                  onClick={() => updateQueryParam("status", "Tersedia")}
                   className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-medium transition ${
-                    currentFilters.status === "tersedia"
+                    currentFilters.status === "Tersedia"
                       ? "bg-[#1D2B2A] border-[#3DD598] text-white"
                       : "bg-[#12181B] border-[#232F36] text-[#8A9BA5] hover:border-[#34454F]"
                   }`}
@@ -273,16 +272,31 @@ export default function InventarisClient({
 
                 <button
                   type="button"
-                  onClick={() => updateQueryParam("status", "dipinjam")}
-                  className={`col-span-1 lg:col-span-2 flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-medium transition ${
-                    currentFilters.status === "dipinjam"
+                  onClick={() => updateQueryParam("status", "Dipinjam")}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-medium transition ${
+                    currentFilters.status === "Dipinjam"
                       ? "bg-[#2C221E] border-[#F59E0B] text-white"
                       : "bg-[#12181B] border-[#232F36] text-[#8A9BA5] hover:border-[#34454F]"
                   }`}
                 >
-                  <span>Sedang Dipinjam</span>
+                  <span>Dipinjam</span>
                   <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#1F292F] text-[#FBBF24]">
                     {stats.totalDipinjam}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => updateQueryParam("status", "Tidak Tersedia")}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-medium transition ${
+                    currentFilters.status === "Tidak Tersedia"
+                      ? "bg-[#2C1A1D] border-[#EF4444] text-white"
+                      : "bg-[#12181B] border-[#232F36] text-[#8A9BA5] hover:border-[#34454F]"
+                  }`}
+                >
+                  <span>Tidak Ada</span>
+                  <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#1F292F] text-[#F87171]">
+                    {stats.totalTidakTersedia}
                   </span>
                 </button>
               </div>
@@ -373,7 +387,7 @@ export default function InventarisClient({
               )}
             </div>
 
-            {/* Add Button (Mint Accent ala referensi inventar) */}
+            {/* Add Button */}
             <button
               type="button"
               onClick={openCreateModal}
@@ -401,7 +415,7 @@ export default function InventarisClient({
             </span>
           </div>
 
-          {/* INVENTORY LIST (Row Cards ala inventar + Edit/Delete ala Zerøbyte) */}
+          {/* INVENTORY LIST */}
           {items.length === 0 ? (
             <div className="bg-[#161E22] border border-[#232F36] rounded-xl p-12 text-center space-y-3">
               <div className="w-12 h-12 rounded-xl bg-[#1E292F] border border-[#2B3942] flex items-center justify-center mx-auto">
@@ -462,6 +476,12 @@ export default function InventarisClient({
                             <span className="px-2 py-0.5 rounded-md bg-[#222E35] border border-[#2F3F48] text-[11px] font-medium text-[#9FB0BA]">
                               {item.kodeBarang}
                             </span>
+                            {item.suratIzin && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/30 text-[11px] font-medium text-[#38BDF8]">
+                                <FileCheck className="w-3 h-3" />
+                                Wajib Surat Izin
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8A9BA5]">
@@ -494,20 +514,27 @@ export default function InventarisClient({
                           <div className="text-[10px] uppercase tracking-wider text-[#6A7B85] mb-1">
                             Status
                           </div>
-                          {item.tersedia ? (
+                          {item.status === "Tersedia" && (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#3DD598]/15 border border-[#3DD598]/30 text-xs font-medium text-[#3DD598]">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Tersedia
                             </span>
-                          ) : (
+                          )}
+                          {item.status === "Dipinjam" && (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-xs font-medium text-[#FBBF24]">
                               <Clock className="w-3.5 h-3.5" />
-                              Dipinjam
+                              Sedang Dipinjam
+                            </span>
+                          )}
+                          {item.status === "Tidak Tersedia" && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/30 text-xs font-medium text-[#F87171]">
+                              <Ban className="w-3.5 h-3.5" />
+                              Tidak Tersedia
                             </span>
                           )}
                         </div>
 
-                        {/* Direct Actions (Zerøbyte usability style) */}
+                        {/* Direct Actions */}
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -638,22 +665,39 @@ export default function InventarisClient({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[#CBD5E1]">
-                  Status Ketersediaan
-                </label>
-                <select
-                  name="tersedia"
-                  defaultValue={
-                    editingItem ? String(editingItem.tersedia) : "true"
-                  }
-                  className="w-full bg-[#12181B] border border-[#26333B] focus:border-[#3DD598] rounded-lg px-3 py-2 text-sm text-white outline-none"
-                >
-                  <option value="true">Tersedia di Lab</option>
-                  <option value="false">
-                    Sedang Dipinjam / Tidak Tersedia
-                  </option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[#CBD5E1]">
+                    Status Ketersediaan
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={editingItem?.status || "Tersedia"}
+                    className="w-full bg-[#12181B] border border-[#26333B] focus:border-[#3DD598] rounded-lg px-3 py-2 text-sm text-white outline-none"
+                  >
+                    <option value="Tersedia">Tersedia di Lab</option>
+                    <option value="Dipinjam">Sedang Dipinjam</option>
+                    <option value="Tidak Tersedia">
+                      Tidak Tersedia / Rusak
+                    </option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[#CBD5E1]">
+                    Syarat Peminjaman
+                  </label>
+                  <select
+                    name="suratIzin"
+                    defaultValue={
+                      editingItem ? String(editingItem.suratIzin) : "false"
+                    }
+                    className="w-full bg-[#12181B] border border-[#26333B] focus:border-[#3DD598] rounded-lg px-3 py-2 text-sm text-white outline-none"
+                  >
+                    <option value="false">Tanpa Surat Izin</option>
+                    <option value="true">Wajib Surat Izin</option>
+                  </select>
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#232F36]">

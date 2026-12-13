@@ -14,7 +14,8 @@ model BarangLab {
   namaBarang String
   kategori   String
   lokasi     String
+  status     String   @default("Tersedia")
   jumlah     Int      @default(1)
-  tersedia   Boolean  @default(true)
+  suratIzin  Boolean  @default(false)
   createdAt  DateTime @default(now())
 }
